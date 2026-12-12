@@ -759,94 +759,91 @@ fi
 
 if [ "$#" -eq 1 ]; then
     domain="$1"
-RESET="\033[0m"
-BLUE="\033[0;34m"
-GREEN="\033[0;32m"
-YELLOW="\033[0;33m"
-CYAN="\033[0;36m"
-MAGENTA="\033[0;35m"
-RED="\033[0;31m"
-GRAY="\033[0;90m"
-ORANGE="\033[0;91m"
-UNDERLINE="\033[4m"
+
+    RESET="\033[0m"
+    BLUE="\033[0;34m"
+    GREEN="\033[0;32m"
+    YELLOW="\033[0;33m"
+    CYAN="\033[0;36m"
+    MAGENTA="\033[0;35m"
+    RED="\033[0;31m"
+    GRAY="\033[0;90m"
+    ORANGE="\033[0;91m"
+    UNDERLINE="\033[4m"
 
     print_in_frame "A,MX,TXT,PTR... records"
 
-   echo -e "${ORANGE}${UNDERLINE}A record${RESET}"
+    echo -e "${ORANGE}${UNDERLINE}A record${RESET}"
 
-a_records=$(dig +trace A "$domain")
+    # --- Безкешовий запит A через +trace ---
+    a_records=$(dig +trace A "$domain" 2>/dev/null \
+        | awk '/^;; ANSWER SECTION:/{flag=1; next} /^;;/{flag=0} flag && $4=="A"{print $5}')
 
-super_sonic_ips=(
-"162.0.212.2"
-"162.0.212.3"
-"162.0.212.4"
-"162.0.212.5"
-"162.0.212.6"
-"162.0.212.7"
-)
+    super_sonic_ips=(
+        "162.0.212.2"
+        "162.0.212.3"
+        "162.0.212.4"
+        "162.0.212.5"
+        "162.0.212.6"
+        "162.0.212.7"
+    )
 
-GREEN='\033[0;32m'
-NC='\033[0m'
+    GREEN='\033[0;32m'
+    NC='\033[0m'
 
-# --- CIDR check function (/24 only) ---
-is_in_edge_cdn() {
-    local ip="$1"
-    [[ "$ip" =~ ^159\.198\.67\. ]]
-}
+    is_in_edge_cdn() {
+        local ip="$1"
+        [[ "$ip" =~ ^159\.198\.67\. ]]
+    }
 
-if [ -n "$a_records" ]; then
+    if [ -n "$a_records" ]; then
+        while read -r ip; do
+            is_super_sonic=false
+            for s_ip in "${super_sonic_ips[@]}"; do
+                if [[ "$ip" == "$s_ip" ]]; then
+                    is_super_sonic=true
+                    break
+                fi
+            done
 
-    while read -r ip; do
+            who_ip=$(timeout 5 whois "$ip" 2>/dev/null | awk -F': *' '
+                /^OrgName:/ {gsub(/ \(.*/, "", $2); print $2; exit}
+                /^Organization:/ {gsub(/ \(.*/, "", $2); print $2; exit}
+                /^descr:/ {gsub(/ \(.*/, "", $2); print $2; exit}
+            ')
 
-        is_super_sonic=false
-
-        for s_ip in "${super_sonic_ips[@]}"; do
-            if [[ "$ip" == "$s_ip" ]]; then
-                is_super_sonic=true
-                break
+            if [[ "$ip" == "100.100.100.6" ]]; then
+                echo "The domain is not pointed to hosting or desync."
+            elif [ "$is_super_sonic" = true ]; then
+                echo -e "$ip - ${GREEN}SuperSonic CDN${NC}"
+            elif is_in_edge_cdn "$ip"; then
+                echo -e "$ip - ${GREEN}Edge CDN${NC}"
+            else
+                echo -e "$ip - ${who_ip:-Unknown}"
             fi
-        done
+        done <<< "$a_records"
+    else
+        echo "No A record"
+    fi
+    echo
 
-        who_ip=$(timeout 5 whois "$ip" 2>/dev/null | awk -F': *' '
-        /^OrgName:/ {gsub(/ \(.*/, "", $2); print $2; exit}
-        /^Organization:/ {gsub(/ \(.*/, "", $2); print $2; exit}
-        /^descr:/ {gsub(/ \(.*/, "", $2); print $2; exit}
-        ')
+    # --- Резолвери (тут +short ОК, бо це перевірка конкретних DNS) ---
+    resolvers=("1.1.1.1" "8.8.8.8" "9.9.9.9")
+    declare -A resolver_names=(
+        ["1.1.1.1"]="Cloudflare DNS"
+        ["8.8.8.8"]="Google DNS"
+        ["9.9.9.9"]="Quad9 DNS"
+    )
+    for r in "${resolvers[@]}"; do
+        ip_check=$(dig @"$r" +short A "$domain" | head -n1)
+        echo "${resolver_names[$r]} ($r) -> $ip_check"
+    done
+    echo
 
-        if [[ "$ip" == "100.100.100.6" ]]; then
-            echo "The domain is not pointed to hosting or desync."
-
-        elif [ "$is_super_sonic" = true ]; then
-            echo -e "$ip - ${GREEN}SuperSonic CDN${NC}"
-
-        elif is_in_edge_cdn "$ip"; then
-            echo -e "$ip - ${GREEN}Edge CDN${NC}"
-
-        else
-            echo -e "$ip - ${who_ip:-Unknown}"
-        fi
-
-    done <<< "$a_records"
-
-else
-    echo "No A record"
-fi
-echo
-resolvers=("1.1.1.1" "8.8.8.8" "9.9.9.9")
-
-declare -A resolver_names=(
-["1.1.1.1"]="Cloudflare DNS"
-["8.8.8.8"]="Google DNS"
-["9.9.9.9"]="Quad9 DNS"
-)
-
-for r in "${resolvers[@]}"; do
-    ip_check=$(dig @"$r" +short A "$domain" | head -n1)
-    echo "${resolver_names[$r]} ($r) -> $ip_check"
-done
-echo
-
-    easy_a=$(dig +short $domain A)
+    # --- Було: easy_a=$(dig +short $domain A)  → кеш ---
+    # --- Стало: безкешовий +trace ---
+    easy_a=$(dig +trace A "$domain" 2>/dev/null \
+        | awk '/^;; ANSWER SECTION:/{flag=1; next} /^;;/{flag=0} flag && $4=="A"{print $5}')
 
     check_easywp_ip() {
         local ip=$1
@@ -856,48 +853,21 @@ echo
     }
 
     ip_addresses=(
-        "162.255.118.65"
-        "162.255.118.66"
-        "162.255.118.67"
-        "162.255.118.68"
-        "63.250.43.1"
-        "63.250.43.2"
-        "63.250.43.3"
-        "63.250.43.4"
-        "63.250.43.5"
-        "63.250.43.6"
-        "63.250.43.7"
-        "63.250.43.8"
-        "63.250.43.9"
-        "63.250.43.10"
-        "63.250.43.11"
-        "63.250.43.12"
-        "63.250.43.13"
-        "63.250.43.14"
-        "63.250.43.15"
-        "63.250.43.16"
-        "63.250.43.128"
-        "63.250.43.129"
-        "63.250.43.130"
-        "63.250.43.131"
-        "63.250.43.132"
-        "63.250.43.133"
-        "63.250.43.134"
-        "63.250.43.135"
-        "63.250.43.136"
-        "63.250.43.137"
-        "63.250.43.138"
-        "63.250.43.139"
-        "63.250.43.144"
-        "63.250.43.145"
-        "63.250.43.146"
-        "63.250.43.147"
+        "162.255.118.65" "162.255.118.66" "162.255.118.67" "162.255.118.68"
+        "63.250.43.1" "63.250.43.2" "63.250.43.3" "63.250.43.4"
+        "63.250.43.5" "63.250.43.6" "63.250.43.7" "63.250.43.8"
+        "63.250.43.9" "63.250.43.10" "63.250.43.11" "63.250.43.12"
+        "63.250.43.13" "63.250.43.14" "63.250.43.15" "63.250.43.16"
+        "63.250.43.128" "63.250.43.129" "63.250.43.130" "63.250.43.131"
+        "63.250.43.132" "63.250.43.133" "63.250.43.134" "63.250.43.135"
+        "63.250.43.136" "63.250.43.137" "63.250.43.138" "63.250.43.139"
+        "63.250.43.144" "63.250.43.145" "63.250.43.146" "63.250.43.147"
     )
 
     for ip in ${easy_a[@]}; do
         check_easywp_ip "$ip"
     done
-
+fi
     echo -e "${GREEN}${UNDERLINE}MX record${RESET}"
 
     mx_records=$(dig +short MX "$domain")
