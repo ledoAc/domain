@@ -774,7 +774,7 @@ UNDERLINE="\033[4m"
 
    echo -e "${ORANGE}${UNDERLINE}A record${RESET}"
 
-a_records=$(dig +trace A "$domain")
+a_records=$(dig +short A "$domain")
 
 super_sonic_ips=(
 "162.0.212.2"
