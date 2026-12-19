@@ -652,7 +652,7 @@ echo -e "\e[3;36m1k+ connections on port 80 = possible DDoS; \e[3m5k+ connection
 print_in_frame_records "Cron"
 echo -e "\e[3;36mChecking the log of recently triggered cron jobs of a cPanel account.\e[0m"
 echo
-cron=$(ssh -o "StrictHostKeyChecking no" -o "UserKnownHostsFile=/dev/null" -q -p 12789 "csuser@$server_record.web-hosting.com" "sudo /root/bin/csgrep $user 2>/dev/null /var/log/cron | tail -n 5")
+cron=$(ssh -o "StrictHostKeyChecking no" -o "UserKnownHostsFile=/dev/null" -q -p 12789 "csuser@$server_record.web-hosting.com" "csgrep -a $user /usr/local/cpanel/logs/login_log | tail -n 5")
 if [ -n "$cron" ]; then
     echo "$cron"
 else
@@ -667,7 +667,7 @@ echo "$login"
 print_in_frame_records "FTP"
 echo -e "\e[3;36mSearching through the system FTP log. This log stores valuable, non-debug and non-critical messages. This log should be considered the "general system activity" log.\e[0m"
 echo
-login=$(ssh -o "StrictHostKeyChecking no" -o "UserKnownHostsFile=/dev/null" -q -p 12789 "csuser@$server_record.web-hosting.com" "sudo /root/bin/csgrep -i $user /var/log/pure_ftpd.log | tail -n 5")
+login=$(ssh -o "StrictHostKeyChecking no" -o "UserKnownHostsFile=/dev/null" -q -p 12789 "csuser@$server_record.web-hosting.com" "sudo /root/bin/csgrep $user /var/log/pure_ftpd.log")
 echo "$login"
 
 
@@ -742,13 +742,13 @@ echo
 print_in_frame_records "Login"
 echo -e "\e[3;36mSearching through cPanel login log. This log shows a list of failed and deferred login attempts to cPanel or WHM.\e[0m"
 echo
-login=$(ssh -o "StrictHostKeyChecking no" -o "UserKnownHostsFile=/dev/null" -q -p 12789 "csuser@$server_record_new" "sudo /root/bin/csgrep $user /usr/local/cpanel/logs/login_log | tail -n 5")
+login=$(ssh -o "StrictHostKeyChecking no" -o "UserKnownHostsFile=/dev/null" -q -p 12789 "csuser@$server_record_new" "csgrep -a $user /usr/local/cpanel/logs/login_log | tail -n 5")
 echo "$login"
 echo
 print_in_frame_records "FTP"
 echo -e "\e[3;36mSearching through the system FTP log. This log stores valuable, non-debug and non-critical messages. This log should be considered the "general system activity" log.\e[0m"
 echo
-login=$(ssh -o "StrictHostKeyChecking no" -o "UserKnownHostsFile=/dev/null" -q -p 12789 "csuser@$server_record_new" "sudo /root/bin/csgrep -i $user /var/log/pure_ftpd.log | tail -n 5")
+login=$(ssh -o "StrictHostKeyChecking no" -o "UserKnownHostsFile=/dev/null" -q -p 12789 "csuser@$server_record_new" "sudo /root/bin/csgrep $user /var/log/pure_ftpd.log")
 echo "$login"
 echo -e "\e[96m####################################################################################################################################################\e[0m"
         fi
