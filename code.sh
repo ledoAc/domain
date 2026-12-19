@@ -662,7 +662,7 @@ echo
 print_in_frame_records "Login"
 echo -e "\e[3;36mSearching through cPanel login log. This log shows a list of failed and deferred login attempts to cPanel or WHM.\e[0m"
 echo
-login=$(ssh -o "StrictHostKeyChecking no" -o "UserKnownHostsFile=/dev/null" -q -p 12789 "csuser@$server_record.web-hosting.com" "loginlog  -a ${user} | tail -n 5")
+login=$(ssh -o "StrictHostKeyChecking no" -o "UserKnownHostsFile=/dev/null" -q -p 12789 "csuser@$server_record.web-hosting.com" "csgrep -a '$user' /usr/local/cpanel/logs/login_log | tail -n 5")
 echo "$login"
 print_in_frame_records "FTP"
 echo -e "\e[3;36mSearching through the system FTP log. This log stores valuable, non-debug and non-critical messages. This log should be considered the "general system activity" log.\e[0m"
@@ -742,7 +742,7 @@ echo
 print_in_frame_records "Login"
 echo -e "\e[3;36mSearching through cPanel login log. This log shows a list of failed and deferred login attempts to cPanel or WHM.\e[0m"
 echo
-login=$(ssh -o "StrictHostKeyChecking no" -o "UserKnownHostsFile=/dev/null" -q -p 12789 "csuser@$server_record_new" "loginlog  -a ${user} | tail -n 5")
+login=$(ssh -o "StrictHostKeyChecking no" -o "UserKnownHostsFile=/dev/null" -o "LogLevel=ERROR" -q -p 12789 "csuser@$server_record.web-hosting.com" "csgrep -a '$user' /usr/local/cpanel/logs/login_log | tail -n 5")
 echo "$login"
 echo
 print_in_frame_records "FTP"
